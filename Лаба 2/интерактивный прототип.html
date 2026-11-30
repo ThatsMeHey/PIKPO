@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сплитка — прототип ЛР2</title>
+<style>
+:root{--bg:#f3f4f6;--card:#fff;--soft:#f9fafb;--text:#111827;--muted:#6b7280;--border:#e5e7eb;
+--primary:#2563eb;--primary2:#1d4ed8;--danger:#dc2626;--pos:#15803d;--neg:#b91c1c;--shadow:0 1px 3px rgba(0,0,0,.08)}
+html[data-theme="dark"]{--bg:#0b1220;--card:#131c2e;--soft:#0f1728;--text:#e5e7eb;--muted:#94a3b8;
+--border:#243044;--primary:#3b82f6;--primary2:#60a5fa;--danger:#f87171;--pos:#4ade80;--neg:#f87171;--shadow:0 1px 3px rgba(0,0,0,.4)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+#app{max-width:780px;margin:0 auto;padding:16px 14px 70px}
+h1,h2,h3{margin:0 0 10px} h1{font-size:24px} h2{font-size:20px} h3{font-size:16px}
+p{margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:var(--shadow)}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.between{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)}
+.row:last-child{border-bottom:0}
+.btn{display:inline-block;border:0;border-radius:10px;padding:10px 14px;background:var(--primary);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.btn:hover{background:var(--primary2)}
+.btn.sec{background:var(--soft);color:var(--text);border:1px solid var(--border)}
+.btn.sec:hover{background:var(--border)}
+.btn.small{padding:7px 11px;font-size:13px;border-radius:8px}
+.btn.danger{background:var(--danger)}
+input,select,textarea{width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--text);font:inherit}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--primary);outline-offset:-1px}
+textarea{min-height:80px;resize:vertical}
+label.f{display:block;margin-bottom:12px}
+label.f>span{display:block;font-size:13px;font-weight:600;margin-bottom:5px}
+.check{display:flex;align-items:center;gap:8px;padding:6px 0;font-weight:400;font-size:14px}
+.check input{width:auto}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tab{background:var(--soft);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:7px 11px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.tab.on{background:var(--primary);color:#fff;border-color:var(--primary)}
+.muted{color:var(--muted);font-size:13px}
+.pos{color:var(--pos);font-weight:600}
+.neg{color:var(--neg);font-weight:600}
+.err{color:var(--danger);font-size:13px;min-height:18px;margin:6px 0}
+.item{background:var(--soft);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal{background:var(--card);border-radius:14px;padding:18px;max-width:480px;width:100%;border:1px solid var(--border);max-height:90vh;overflow:auto}
+.linkbox{word-break:break-all;background:var(--soft);border:1px solid var(--border);border-radius:9px;padding:10px;font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.plain{box-shadow:none;background:var(--soft)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modal-root"></div>
+<script>
+'use strict';
+
+var STORAGE_KEY = 'splitka_lab2_v1';
+var state, draft = null, receiptDraft = null, pendingPay = null;
+
+function defState(){ return { currentUser:null, theme:'light', groups:[] }; }
+
+function loadState(){
+  try{
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return defState();
+    var p = JSON.parse(raw), d = defState();
+    Object.keys(d).forEach(function(k){ if(!(k in p)) p[k]=d[k]; });
+    (p.groups||[]).forEach(function(g){
+      if(!g.payments) g.payments=[];
+      if(!g.expenses) g.expenses=[];
+      if(!g.members) g.members=[];
+    });
+    return p;
+  }catch(e){ return defState(); }
+}
+state = loadState();
+
+function save(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){} }
+function uid(){ return Math.random().toString(36).slice(2,9); }
+function round2(v){ return Math.round((Number(v)||0)*100)/100; }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function fmt(v){ return (Number(v)||0).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₽'; }
+function fmtS(v){ var n=Number(v)||0; return (n>0?'+':'')+fmt(n); }
+function splitLabel(t){ return {equal:'поровну',exact:'точные суммы',percent:'проценты',shares:'по долям',items:'по позициям чека'}[t]||t; }
+
+function group(id){ for(var i=0;i<state.groups.length;i++){ if(state.groups[i].id===id) return state.groups[i]; } return null; }
+function member(g,id){ for(var i=0;i<g.members.length;i++){ if(g.members[i].id===id) return g.members[i]; } return null; }
+
+/* ---------- расчёты ---------- */
+function calcBalances(g){
+  var bal={};
+  g.members.forEach(function(m){ bal[m.id]=0; });
+  g.expenses.forEach(function(e){
+    if(bal[e.payerId]===undefined) bal[e.payerId]=0;
+    bal[e.payerId]+=e.amount;
+    Object.keys(e.shares||{}).forEach(function(id){
+      if(bal[id]===undefined) bal[id]=0;
+      bal[id]-=e.shares[id];
+    });
+  });
+  (g.payments||[]).forEach(function(p){
+    if(bal[p.fromId]===undefined) bal[p.fromId]=0;
+    if(bal[p.toId]===undefined) bal[p.toId]=0;
+    bal[p.fromId]+=p.amount;
+    bal[p.toId]-=p.amount;
+  });
+  Object.keys(bal).forEach(function(k){ bal[k]=round2(bal[k]); });
+  return bal;
+}
+function pairwiseDebts(g){
+  var net={}, seen={}, out=[];
+  function add(a,b,amt){
+    net[a+'|'+b]=(net[a+'|'+b]||0)+amt;
+    net[b+'|'+a]=(net[b+'|'+a]||0)-amt;
+  }
+  g.expenses.forEach(function(e){
+    Object.keys(e.shares||{}).forEach(function(id){
+      if(id===e.payerId) return;
+      add(id,e.payerId,e.shares[id]);
+    });
+  });
+  (g.payments||[]).forEach(function(p){ add(p.fromId,p.toId,-p.amount); });
+  Object.keys(net).forEach(function(k){
+    if(seen[k]) return;
+    var parts=k.split('|'), a=parts[0], b=parts[1], v=net[k];
+    seen[k]=true; seen[b+'|'+a]=true;
+    if(v>0.01) out.push({fromId:a,toId:b,amount:round2(v)});
+  });
+  return out;
+}
+function minimize(g){
+  var bal=calcBalances(g), cred=[], debt=[], out=[], i=0, j=0;
+  g.members.forEach(function(m){
+    var v=bal[m.id]||0;
+    if(v>0.01) cred.push({id:m.id,a:v});
+    else if(v<-0.01) debt.push({id:m.id,a:-v});
+  });
+  cred.sort(function(x,y){ return y.a-x.a; });
+  debt.sort(function(x,y){ return y.a-x.a; });
+  while(i<debt.length && j<cred.length){
+    var d=debt[i], c=cred[j], amt=Math.min(d.a,c.a);
+    if(amt>0.01) out.push({fromId:d.id,toId:c.id,amount:round2(amt)});
+    d.a=round2(d.a-amt); c.a=round2(c.a-amt);
+    if(d.a<0.01) i++;
+    if(c.a<0.01) j++;
+  }
+  return out;
+}
+function fixRounding(shares,total,keys){
+  if(!keys||!keys.length) return;
+  var s=0; keys.forEach(function(k){ s+=shares[k]||0; }); s=round2(s);
+  var diff=round2(total-s);
+  if(Math.abs(diff)>=0.01){
+    var last=keys[keys.length-1];
+    shares[last]=round2((shares[last]||0)+diff);
+  }
+}
+
+/* ---------- роутинг ---------- */
+function parseHash(){
+  var h=location.hash.replace(/^#\/?/,''), p=h.split('/').filter(Boolean);
+  if(p[0]==='login') return {name:'login'};
+  if(p[0]==='groups'){
+    if(!p[1]) return {name:'groups'};
+    if(p[1]==='new') return {name:'groupNew'};
+    var gid=p[1];
+    if(p[2]==='add') return {name:'expenseAdd',groupId:gid};
+    if(p[2]==='receipt') return {name:'receipt',groupId:gid,kind:p[3]==='zhkh'?'zhkh':'fns'};
+    if(p[2]==='balances') return {name:'balances',groupId:gid};
+    if(p[2]==='expense'&&p[3]) return {name:'expenseView',groupId:gid,expenseId:p[3]};
+    return {name:'group',groupId:gid};
+  }
+  if(p[0]==='join') return {name:'join',token:p[1]||''};
+  return {name: state.currentUser?'groups':'login'};
+}
+function go(hash){ if(location.hash===hash) render(); else location.hash=hash; }
+window.addEventListener('hashchange', render);
+
+function render(){
+  document.documentElement.setAttribute('data-theme', state.theme||'light');
+  var r=parseHash();
+  if(!state.currentUser && r.name!=='login'){ location.hash='#/login'; return; }
+  if(state.currentUser && r.name==='login'){ location.hash='#/groups'; return; }
+  var app=document.getElementById('app');
+  if(r.name!=='expenseAdd') draft=null;
+  if(r.name!=='receipt') receiptDraft=null;
+  switch(r.name){
+    case 'login': screenLogin(app); break;
+    case 'groups': screenGroups(app); break;
+    case 'groupNew': screenGroupNew(app); break;
+    case 'group': screenGroup(app,r.groupId); break;
+    case 'expenseAdd': screenExpenseAdd(app,r.groupId); break;
+    case 'expenseView': screenExpenseView(app,r.groupId,r.expenseId); break;
+    case 'receipt': screenReceipt(app,r.groupId,r.kind); break;
+    case 'balances': screenBalances(app,r.groupId); break;
+    case 'join': screenJoin(app,r.token); break;
+    default: app.innerHTML='<div class="card">Страница не найдена</div>';
+  }
+}
+
+/* ---------- вход ---------- */
+function screenLogin(app){
+  app.innerHTML=`
+  <div class="card" style="max-width:460px;margin:40px auto">
+    <h1>Сплитка</h1>
+    <p class="muted">Прототип сервиса совместного учёта расходов. Лабораторная работа 2.</p>
+    <label class="f"><span>Имя (имитация VK ID)</span><input id="lg-name" value="Иван Петров" maxlength="40"></label>
+    <label class="f"><span>Телефон для переводов по СБП</span><input id="lg-phone" value="+79991234567" maxlength="20"></label>
+    <button class="btn" onclick="doLogin()">Войти через VK ID</button>
+    <p class="muted" style="margin-top:12px">Данные хранятся только в localStorage браузера.</p>
+  </div>`;
+}
+function doLogin(){
+  var name=(document.getElementById('lg-name').value||'').trim();
+  var phone=(document.getElementById('lg-phone').value||'').trim();
+  if(!name){ alert('Введите имя'); return; }
+  state.currentUser={id:'u-me',name:name,phone:phone};
+  save(); go('#/groups');
+}
+function doLogout(){
+  if(!confirm('Выйти из аккаунта?')) return;
+  state.currentUser=null; save(); go('#/login');
+}
+function toggleTheme(){
+  state.theme = state.theme==='dark'?'light':'dark';
+  save(); render();
+}
+
+/* ---------- список групп ---------- */
+function screenGroups(app){
+  var me=state.currentUser, html='';
+  html+=`<div class="between" style="margin-bottom:14px">
+    <div><h1 style="margin:0">Мои группы</h1><div class="muted">${esc(me.name)}</div></div>
+    <div class="bar">
+      <button class="btn sec small" onclick="toggleTheme()">${state.theme==='dark'?'☀️ Светлая':'🌙 Тёмная'}</button>
+      <button class="btn sec small" onclick="doLogout()">Выйти</button>
+    </div></div>`;
+  html+=`<div class="card"><div class="bar">
+    <button class="btn" onclick="go('#/groups/new')">+ Создать группу</button>
+    <button class="btn sec" onclick="loadDemo()">Загрузить демо</button>
+    <button class="btn sec" onclick="resetAll()">Сбросить всё</button>
+  </div></div>`;
+  if(!state.groups.length){
+    html+=`<div class="card"><p class="muted">Групп пока нет. Создайте группу или нажмите «Загрузить демо».</p></div>`;
+  }else{
+    state.groups.forEach(function(g){
+      var bal=calcBalances(g), mine=bal[me.id]||0;
+      html+=`<div class="card">
+        <div class="between">
+          <div><h3 style="margin:0">${esc(g.name)}</h3>
+            <div class="muted">${g.members.length} участн. · ${g.expenses.length} трат</div></div>
+          <div style="text-align:right">
+            <div class="${mine>=0?'pos':'neg'}">${fmtS(mine)}</div>
+            <div class="muted">${mine>=0?'вам должны':'вы должны'}</div></div>
+        </div>
+        <div class="bar" style="margin-top:12px">
+          <button class="btn small" onclick="go('#/groups/${g.id}')">Открыть</button>
+          <button class="btn sec small" onclick="go('#/groups/${g.id}/add')">+ Трата</button>
+          <button class="btn sec small" onclick="go('#/groups/${g.id}/balances')">Балансы</button>
+        </div></div>`;
+    });
+  }
+  app.innerHTML=html;
+}
+function resetAll(){
+  if(!confirm('Удалить все данные прототипа?')) return;
+  state=defState(); save(); location.hash='#/login'; render();
+}
+
+/* ---------- демо-данные ---------- */
+function loadDemo(){
+  var me=state.currentUser;
+  var m1={id:me.id,name:me.name,phone:me.phone};
+  var m2={id:'u-demo-a',name:'Аня',phone:'+79991112233'};
+  var m3={id:'u-demo-b',name:'Борис',phone:'+79992223344'};
+  var m4={id:'u-demo-c',name:'Вика',phone:'+79993334455'};
+  function eq(amount,ids){
+    var o={}, v=round2(amount/ids.length);
+    ids.forEach(function(id){ o[id]=v; });
+    fixRounding(o,amount,ids);
+    return o;
+  }
+  var trip={
+    id:'g-demo-trip', name:'Поездка в Казань', inviteToken:'demo'+uid(),
+    members:[m1,m2,m3,m4], expenses:[], payments:[]
+  };
+  trip.expenses.push({id:'e-d1',amount:12000,description:'Билеты на поезд',payerId:m1.id,
+    splitType:'equal',shares:eq(12000,[m1.id,m2.id,m3.id,m4.id]),createdAt:new Date(Date.now()-4*864e5).toISOString()});
+  trip.expenses.push({id:'e-d2',amount:8400,description:'Гостиница, 2 ночи',payerId:m2.id,
+    splitType:'equal',shares:eq(8400,[m1.id,m2.id,m3.id,m4.id]),createdAt:new Date(Date.now()-3*864e5).toISOString()});
+  var exact={}; exact[m1.id]=1200; exact[m2.id]=800; exact[m3.id]=800; exact[m4.id]=600;
+  trip.expenses.push({id:'e-d3',amount:3400,description:'Ужин в ресторане',payerId:m3.id,
+    splitType:'exact',shares:exact,createdAt:new Date(Date.now()-2*864e5).toISOString()});
+  var sh={}; sh[m1.id]=round2(1650*2/5); sh[m2.id]=round2(1650*1/5);
+  sh[m3.id]=round2(1650*1/5); sh[m4.id]=round2(1650*1/5);
+  fixRounding(sh,1650,[m1.id,m2.id,m3.id,m4.id]);
+  trip.expenses.push({id:'e-d4',amount:1650,description:'Продукты (доли 2:1:1:1)',payerId:m4.id,
+    splitType:'shares',shares:sh,createdAt:new Date(Date.now()-864e5).toISOString()});
+  state.groups.push(trip);
+
+  var flat={
+    id:'g-demo-flat', name:'Квартира на Ленина', inviteToken:'flat'+uid(),
+    members:[m1,m2,m3], expenses:[], payments:[]
+  };
+  var items=[
+    {name:'Холодная вода',total:312.45,assignees:[m1.id,m2.id,m3.id]},
+    {name:'Горячая вода',total:780.20,assignees:[m1.id,m2.id,m3.id]},
+    {name:'Электроэнергия',total:1245.60,assignees:[m1.id,m2.id,m3.id]},
+    {name:'Содержание жилья',total:890.00,assignees:[m1.id,m2.id,m3.id]},
+    {name:'Вывоз мусора',total:150.00,assignees:[m1.id,m3.id]}
+  ];
+  var shares={}, total=0;
+  items.forEach(function(it){
+    var per=round2(it.total/it.assignees.length);
+    it.assignees.forEach(function(id){ shares[id]=round2((shares[id]||0)+per); });
+    total=round2(total+it.total);
+  });
+  fixRounding(shares,total,Object.keys(shares));
+  flat.expenses.push({id:'e-f1',amount:total,description:'Квитанция ЖКХ: '+items.length+' поз.',
+    payerId:m1.id,splitType:'items',shares:shares,items:items,createdAt:new Date(Date.now()-5*864e5).toISOString()});
+  state.groups.push(flat);
+
+  save(); render();
+  alert('Загружены две демо-группы: «Поездка в Казань» и «Квартира на Ленина».');
+}
+
+/* ---------- создание группы ---------- */
+function screenGroupNew(app){
+  app.innerHTML=`
+  <button class="btn sec small" onclick="go('#/groups')">← К группам</button>
+  <div class="card" style="margin-top:12px">
+    <h2>Новая группа</h2>
+    <label class="f"><span>Название группы *</span><input id="ng-name" placeholder="Поездка в Казань" maxlength="50"></label>
+    <label class="f"><span>Другие участники — по одному в строке</span>
+      <textarea id="ng-members" placeholder="Аня&#10;Борис&#10;Вика"></textarea></label>
+    <div class="err" id="ng-err"></div>
+    <div class="bar">
+      <button class="btn" onclick="createGroup()">Создать</button>
+      <button class="btn sec" onclick="go('#/groups')">Отмена</button>
+    </div>
+  </div>`;
+}
+function createGroup(){
+  var name=(document.getElementById('ng-name').value||'').trim();
+  var err=document.getElementById('ng-err');
+  err.textContent='';
+  if(name.length<2){ err.textContent='Название группы — минимум 2 символа.'; return; }
+  var me=state.currentUser;
+  var members=[{id:me.id,name:me.name,phone:me.phone}];
+  (document.getElementById('ng-members').value||'').split('\n').forEach(function(line){
+    var n=line.trim();
+    if(n) members.push({id:'u-'+uid(),name:n,phone:''});
+  });
+  var g={id:'g-'+uid(),name:name,inviteToken:uid()+uid(),members:members,expenses:[],payments:[]};
+  state.groups.push(g); save(); go('#/groups/'+g.id);
+}
+
+/* ---------- страница группы ---------- */
+function screenGroup(app,gid){
+  var g=group(gid);
+  if(!g){ app.innerHTML=`<div class="card"><h2>Группа не найдена</h2><button class="btn" onclick="go('#/groups')">К группам</button></div>`; return; }
+  var me=state.currentUser, bal=calcBalances(g);
+  var base=(location.origin && location.origin!=='null') ? location.origin+location.pathname : location.href.split('#')[0];
+  var invite=base+'#/join/'+g.inviteToken;
+
+  var membersHtml=g.members.map(function(m){
+    var v=bal[m.id]||0;
+    return `<div class="row"><span>${esc(m.name)}${m.id===me.id?' <span class="muted">(вы)</span>':''}</span>
+      <span class="${v>=0?'pos':'neg'}">${fmtS(v)}</span></div>`;
+  }).join('');
+
+  var expensesHtml=g.expenses.length ? g.expenses.slice().reverse().map(function(e){
+    var p=member(g,e.payerId);
+    return `<div class="row" style="cursor:pointer" onclick="go('#/groups/${g.id}/expense/${e.id}')">
+      <div><b>${esc(e.description)}</b><br>
+        <span class="muted">Платил ${esc(p?p.name:'—')} · ${new Date(e.createdAt).toLocaleString('ru-RU')}</span></div>
+      <div style="text-align:right"><b>${fmt(e.amount)}</b><br>
+        <span class="muted">${splitLabel(e.splitType)}</span></div></div>`;
+  }).join('') : '<p class="muted">Трат пока нет.</p>';
+
+  var paymentsHtml=(g.payments||[]).length ? g.payments.slice().reverse().map(function(p){
+    var f=member(g,p.fromId), t=member(g,p.toId);
+    return `<div class="row"><div><b>${esc(f?f.name:'?')} → ${esc(t?t.name:'?')}</b><br>
+      <span class="muted">СБП · ${new Date(p.createdAt).toLocaleString('ru-RU')}</span></div>
+      <div>${fmt(p.amount)}</div></div>`;
+  }).join('') : '<p class="muted">Платежей пока нет.</p>';
+
+  app.innerHTML=`
+  <div class="between" style="margin-bottom:12px">
+    <button class="btn sec small" onclick="go('#/groups')">← К группам</button>
+    <div class="bar">
+      <button class="btn sec small" onclick="toggleTheme()">${state.theme==='dark'?'☀️':'🌙'}</button>
+      <button class="btn sec small" onclick="go('#/groups/${g.id}/balances')">Балансы</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin:0 0 10px">${esc(g.name)}</h2>
+    <div class="bar">
+      <button class="btn" onclick="go('#/groups/${g.id}/add')">+ Добавить трату</button>
+      <button class="btn sec" onclick="go('#/groups/${g.id}/receipt/fns')">🧾 Чек ФНС</button>
+      <button class="btn sec" onclick="go('#/groups/${g.id}/receipt/zhkh')">🏠 Квитанция ЖКХ</button>
+      <button class="btn sec" onclick="exportCSV('${g.id}')">📥 CSV</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Участники</h3>${membersHtml}
+    <label class="f" style="margin-top:14px"><span>Пригласительная ссылка</span>
+      <input readonly value="${esc(invite)}" onclick="this.select()"></label>
+    <div class="bar">
+      <button class="btn sec small" onclick="copyInvite('${g.id}')">Копировать ссылку</button>
+      <button class="btn sec small" onclick="addMemberManual('${g.id}')">+ Участник вручную</button>
+    </div>
+  </div>
+
+  <div class="card"><h3>Траты</h3>${expensesHtml}</div>
+  <div class="card"><h3>Платежи</h3>${paymentsHtml}</div>`;
+}
+function copyInvite(gid){
+  var g=group(gid); if(!g) return;
+  var base=(location.origin && location.origin!=='null') ? location.origin+location.pathname : location.href.split('#')[0];
+  var link=base+'#/join/'+g.inviteToken;
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(link).then(function(){ alert('Ссылка скопирована'); },
+      function(){ prompt('Скопируйте вручную:',link); });
+  } else prompt('Скопируйте вручную:',link);
+}
+function addMemberManual(gid){
+  var g=group(gid); if(!g) return;
+  var name=prompt('Имя нового участника:');
+  if(!name||!name.trim()) return;
+  g.members.push({id:'u-'+uid(),name:name.trim(),phone:''});
+  save(); render();
+}
+
+/* ---------- добавление траты ---------- */
+function screenExpenseAdd(app,gid){
+  var g=group(gid);
+  if(!g){ app.innerHTML=`<div class="card"><h2>Группа не найдена</h2></div>`; return; }
+  if(!g.members.length){ app.innerHTML=`<div class="card"><h2>В группе нет участников</h2></div>`; return; }
+  draft={groupId:gid,amount:'',description:'',payerId:g.members[0].id,splitType:'equal',
+    equalSel:{},vals:{exact:{},percent:{},shares:{}}};
+  g.members.forEach(function(m){ draft.equalSel[m.id]=true; });
+  app.innerHTML=`
+  <button class="btn sec small" onclick="cancelDraft()">← К группе</button>
+  <div class="card" style="margin-top:12px">
+    <h2>Новая трата</h2>
+    <label class="f"><span>Сумма, ₽ *</span>
+      <input id="ex-amount" type="number" min="0" step="0.01" placeholder="1500.00" oninput="syncDraft()"></label>
+    <label class="f"><span>Описание *</span>
+      <input id="ex-desc" placeholder="Продукты в Пятёрочке" oninput="syncDraft()"></label>
+    <label class="f"><span>Кто платил</span>
+      <select id="ex-payer" onchange="syncDraft()">
+        ${g.members.map(function(m){ return `<option value="${m.id}">${esc(m.name)}</option>`; }).join('')}
+      </select></label>
+    <div class="tabs" id="split-tabs">
+      ${['equal','exact','percent','shares'].map(function(t){
+        return `<button class="tab ${draft.splitType===t?'on':''}" data-t="${t}" onclick="setSplit('${t}')">${splitLabel(t)}</button>`;
+      }).join('')}
+    </div>
+    <div id="split-body"></div>
+    <div class="err" id="ex-err"></div>
+    <div class="bar">
+      <button class="btn" onclick="submitExpense()">Сохранить трату</button>
+      <button class="btn sec" onclick="cancelDraft()">Отмена</button>
+    </div>
+  </div>`;
+  renderSplitBody();
+}
+function cancelDraft(){
+  var gid=draft?draft.groupId:null; draft=null;
+  go(gid?'#/groups/'+gid:'#/groups');
+}
+function setSplit(t){
+  syncDraft();
+  if(!draft) return;
+  draft.splitType=t;
+  var tabs=document.querySelectorAll('#split-tabs .tab');
+  for(var i=0;i<tabs.length;i++){
+    tabs[i].className='tab'+(tabs[i].getAttribute('data-t')===t?' on':'');
+  }
+  renderSplitBody();
+}
+function renderSplitBody(){
+  var body=document.getElementById('split-body');
+  if(!body||!draft) return;
+  var g=group(draft.groupId), html='';
+  if(draft.splitType==='equal'){
+    html+='<p class="muted">Сумма делится поровну между отмеченными участниками.</p>';
+    g.members.forEach(function(m){
+      html+=`<label class="check"><input type="checkbox" data-eq="${m.id}" ${draft.equalSel[m.id]?'checked':''} onchange="syncDraft()">${esc(m.name)}</label>`;
+    });
+  }else if(draft.splitType==='exact'){
+    html+='<p class="muted">Укажите точную сумму для каждого участника.</p>';
+    g.members.forEach(function(m){
+      var v=(draft.vals.exact||{})[m.id]||'';
+      html+=`<div class="row"><span>${esc(m.name)}</span>
+        <span style="width:150px"><input type="number" min="0" step="0.01" data-uid="${m.id}" value="${v}" placeholder="0.00" oninput="syncDraft()"></span></div>`;
+    });
+  }else if(draft.splitType==='percent'){
+    html+='<p class="muted">Сумма процентов должна быть ровно 100%.</p>';
+    g.members.forEach(function(m){
+      var v=(draft.vals.percent||{})[m.id]||'';
+      html+=`<div class="row"><span>${esc(m.name)}</span>
+        <span style="width:150px"><input type="number" min="0" step="0.01" data-uid="${m.id}" value="${v}" placeholder="0" oninput="syncDraft()"></span></div>`;
+    });
+  }else{
+    html+='<p class="muted">Укажите веса — сумма распределится пропорционально.</p>';
+    g.members.forEach(function(m){
+      var v=(draft.vals.shares||{})[m.id]||'';
+      html+=`<div class="row"><span>${esc(m.name)}</span>
+        <span style="width:150px"><input type="number" min="0" step="1" data-uid="${m.id}" value="${v}" placeholder="1" oninput="syncDraft()"></span></div>`;
+    });
+  }
+  html+='<div class="muted" id="split-info"></div>';
+  body.innerHTML=html;
+  updateInfo();
+}
+function syncDraft(){
+  if(!draft) return;
+  var a=document.getElementById('ex-amount'); if(a) draft.amount=a.value;
+  var d=document.getElementById('ex-desc'); if(d) draft.description=d.value;
+  var p=document.getElementById('ex-payer'); if(p) draft.payerId=p.value;
+  if(draft.splitType==='equal'){
+    var cbs=document.querySelectorAll('input[data-eq]');
+    for(var i=0;i<cbs.length;i++) draft.equalSel[cbs[i].getAttribute('data-eq')]=cbs[i].checked;
+  }else{
+    if(!draft.vals) draft.vals={exact:{},percent:{},shares:{}};
+    var store=draft.vals[draft.splitType]||(draft.vals[draft.splitType]={});
+    var ins=document.querySelectorAll('#split-body input[data-uid]');
+    for(var j=0;j<ins.length;j++) store[ins[j].getAttribute('data-uid')]=ins[j].value;
+  }
+  updateInfo();
+}
+function updateInfo(){
+  var el=document.getElementById('split-info');
+  if(!el||!draft) return;
+  var g=group(draft.groupId), amount=round2(parseFloat(draft.amount)||0), msg='';
+  if(draft.splitType==='equal'){
+    var cnt=0;
+    g.members.forEach(function(m){ if(draft.equalSel[m.id]) cnt++; });
+    msg=cnt?('Выбрано: '+cnt+'. Каждому: '+fmt(amount/cnt)+'.'):'Не выбран ни один участник.';
+  }else if(draft.splitType==='exact'){
+    var st=draft.vals.exact||{}, s=0;
+    g.members.forEach(function(m){ s+=parseFloat(st[m.id])||0; });
+    s=round2(s);
+    var rest=round2(amount-s);
+    msg='Распределено '+fmt(s)+' из '+fmt(amount)+'. '+(Math.abs(rest)<0.01?'✓ совпадает':'Остаток: '+fmt(rest));
+  }else if(draft.splitType==='percent'){
+    var sp=draft.vals.percent||{}, ps=0;
+    g.members.forEach(function(m){ ps+=parseFloat(sp[m.id])||0; });
+    ps=round2(ps);
+    msg='Сумма процентов: '+ps.toFixed(2)+'% '+(Math.abs(ps-100)<0.01?'✓':'— нужно ровно 100%');
+  }else{
+    var sw=draft.vals.shares||{}, ws=0;
+    g.members.forEach(function(m){ ws+=parseFloat(sw[m.id])||0; });
+    ws=round2(ws);
+    msg=ws>0?('Сумма весов: '+ws+'. Распределение пропорционально.'):'Укажите веса больше 0.';
+  }
+  el.textContent=msg;
+}
+function computeShares(g,amount,d){
+  var shares={};
+  if(d.splitType==='equal'){
+    var sel=[];
+    g.members.forEach(function(m){ if(d.equalSel[m.id]) sel.push(m.id); });
+    if(!sel.length) return {error:'Отметьте хотя бы одного участника.'};
+    var base=round2(amount/sel.length);
+    sel.forEach(function(id){ shares[id]=base; });
+    fixRounding(shares,amount,sel);
+    return {shares:shares};
+  }
+  if(d.splitType==='exact'){
+    var st=d.vals.exact||{}, sum=0, bad=false;
+    g.members.forEach(function(m){
+      var v=round2(parseFloat(st[m.id])||0);
+      if(v<0) bad=true;
+      shares[m.id]=v; sum=round2(sum+v);
+    });
+    if(bad) return {error:'Суммы не могут быть отрицательными.'};
+    if(Math.abs(sum-amount)>0.01) return {error:'Сумма долей '+fmt(sum)+' не равна сумме траты '+fmt(amount)+'.'};
+    Object.keys(shares).forEach(function(k){ if(shares[k]<0.005) delete shares[k]; });
+    var keys=Object.keys(shares);
+    if(!keys.length) return {error:'Все доли нулевые.'};
+    fixRounding(shares,amount,keys);
+    return {shares:shares};
+  }
+  if(d.splitType==='percent'){
+    var sp=d.vals.percent||{}, ps=0, bad2=false;
+    g.members.forEach(function(m){ var v=parseFloat(sp[m.id])||0; if(v<0) bad2=true; ps+=v; });
+    ps=round2(ps);
+    if(bad2) return {error:'Проценты не могут быть отрицательными.'};
+    if(Math.abs(ps-100)>0.01) return {error:'Сумма процентов должна быть 100%. Сейчас: '+ps.toFixed(2)+'%.'};
+    var pkeys=[];
+    g.members.forEach(function(m){
+      var v=parseFloat(sp[m.id])||0;
+      if(v>0){ shares[m.id]=round2(amount*v/100); pkeys.push(m.id); }
+    });
+    if(!pkeys.length) return {error:'Все проценты нулевые.'};
+    fixRounding(shares,amount,pkeys);
+    return {shares:shares};
+  }
+  var sw=d.vals.shares||{}, wsum=0, wk=[];
+  g.members.forEach(function(m){
+    var w=parseFloat(sw[m.id])||0;
+    if(w>0){ wsum+=w; wk.push(m.id); }
+  });
+  wsum=round2(wsum);
+  if(wsum<=0) return {error:'Укажите хотя бы один вес больше 0.'};
+  wk.forEach(function(id){ shares[id]=round2(amount*((parseFloat(sw[id])||0)/wsum)); });
+  fixRounding(shares,amount,wk);
+  return {shares:shares};
+}
+function submitExpense(){
+  var errEl=document.getElementById('ex-err');
+  errEl.textContent='';
+  syncDraft();
+  var g=group(draft.groupId);
+  var amount=round2(parseFloat(draft.amount));
+  if(!(amount>0)){ errEl.textContent='Сумма должна быть больше 0.'; return; }
+  if(!draft.description.trim()){ errEl.textContent='Введите описание траты.'; return; }
+  if(!member(g,draft.payerId)){ errEl.textContent='Плательщик должен быть участником группы.'; return; }
+  var res=computeShares(g,amount,draft);
+  if(res.error){ errEl.textContent=res.error; return; }
+  g.expenses.push({id:'e-'+uid(),amount:amount,description:draft.description.trim(),
+    payerId:draft.payerId,splitType:draft.splitType,shares:res.shares,createdAt:new Date().toISOString()});
+  save();
+  var gid=g.id; draft=null;
+  go('#/groups/'+gid);
+}
+
+/* ---------- просмотр траты ---------- */
+function screenExpenseView(app,gid,eid){
+  var g=group(gid);
+  if(!g){ app.innerHTML=`<div class="card"><h2>Группа не найдена</h2></div>`; return; }
+  var e=null;
+  g.expenses.forEach(function(x){ if(x.id===eid) e=x; });
+  if(!e){ app.innerHTML=`<div class="card"><h2>Трата не найдена</h2>
+    <button class="btn" onclick="go('#/groups/${g.id}')">К группе</button></div>`; return; }
+  var payer=member(g,e.payerId);
+  var rows=Object.keys(e.shares||{}).map(function(id){
+    var m=member(g,id);
+    return `<div class="row"><span>${esc(m?m.name:'—')}</span><span>${fmt(e.shares[id])}</span></div>`;
+  }).join('');
+  var items=(e.items||[]).map(function(it){
+    return `<div class="row"><span>${esc(it.name)}</span><span>${fmt(it.total)}</span></div>`;
+  }).join('');
+  app.innerHTML=`
+  <button class="btn sec small" onclick="go('#/groups/${g.id}')">← К группе</button>
+  <div class="card" style="margin-top:12px">
+    <h2>${esc(e.description)}</h2>
+    <div class="row"><span class="muted">Сумма</span><b>${fmt(e.amount)}</b></div>
+    <div class="row"><span class="muted">Платил</span><span>${esc(payer?payer.name:'—')}</span></div>
+    <div class="row"><span class="muted">Способ деления</span><span>${splitLabel(e.splitType)}</span></div>
+    <div class="row"><span class="muted">Дата</span><span>${new Date(e.createdAt).toLocaleString('ru-RU')}</span></div>
+  </div>
+  ${items?`<div class="card"><h3>Позиции чека</h3>${items}</div>`:''}
+  <div class="card"><h3>Доли участников</h3>${rows}</div>
+  <div class="card"><button class="btn danger" onclick="deleteExpense('${g.id}','${e.id}')">Удалить трату</button></div>`;
+}
+function deleteExpense(gid,eid){
+  if(!confirm('Удалить трату?')) return;
+  var g=group(gid); if(!g) return;
+  g.expenses=g.expenses.filter(function(e){ return e.id!==eid; });
+  save(); go('#/groups/'+gid);
+}
+
+/* ---------- чеки ФНС / ЖКХ ---------- */
+function demoQr(kind){
+  if(kind==='fns') return {kind:'fns',items:[
+    {name:'Молоко 3,2%',total:89.90},
+    {name:'Хлеб Бородинский',total:65.00},
+    {name:'Сыр Российский 300 г',total:249.50},
+    {name:'Кофе зерновой 250 г',total:549.00},
+    {name:'Яблоки 1 кг',total:129.90}
+  ]};
+  return {kind:'zhkh',items:[
+    {name:'Холодная вода',total:312.45},
+    {name:'Горячая вода',total:780.20},
+    {name:'Электроэнергия',total:1245.60},
+    {name:'Содержание жилья',total:890.00},
+    {name:'Вывоз мусора',total:150.00}
+  ]};
+}
+function screenReceipt(app,gid,kind){
+  var g=group(gid);
+  if(!g){ app.innerHTML=`<div class="card"><h2>Группа не найдена</h2></div>`; return; }
+  if(!g.members.length){ app.innerHTML=`<div class="card"><h2>В группе нет участников</h2></div>`; return; }
+  receiptDraft={groupId:gid,kind:kind,items:null,payerId:g.members[0].id};
+  drawReceiptScan();
+}
+function drawReceiptScan(){
+  var g=group(receiptDraft.groupId), isFns=receiptDraft.kind==='fns';
+  document.getElementById('app').innerHTML=`
+  <button class="btn sec small" onclick="go('#/groups/${g.id}')">← К группе</button>
+  <div class="card" style="margin-top:12px">
+    <h2>${isFns?'Сканирование чека ФНС':'Сканирование квитанции ЖКХ'}</h2>
+    <p class="muted">${isFns?'Вставьте содержимое QR-кода чека или нажмите «Демо-чек».':'Вставьте содержимое QR-кода квитанции или нажмите «Демо-квитанция».'}</p>
+    <label class="f"><span>Данные QR-кода (JSON)</span>
+      <textarea id="rec-raw" style="min-height:150px;font-family:ui-monospace,monospace;font-size:12px"></textarea></label>
+    <div class="err" id="rec-err"></div>
+    <div class="bar">
+      <button class="btn" onclick="scanReceipt()">Распознать</button>
+      <button class="btn sec" onclick="fillDemoQr()">Демо-${isFns?'чек':'квитанция'}</button>
+    </div>
+  </div>`;
+}
+function fillDemoQr(){
+  var ta=document.getElementById('rec-raw');
+  ta.value=JSON.stringify(demoQr(receiptDraft.kind),null,2);
+  ta.focus();
+}
+function scanReceipt(){
+  var err=document.getElementById('rec-err');
+  err.textContent='';
+  var raw=(document.getElementById('rec-raw').value||'').trim();
+  if(!raw){ err.textContent='Вставьте данные QR-кода.'; return; }
+  var data;
+  try{ data=JSON.parse(raw); }
+  catch(e){ err.textContent='Не удалось распознать QR-код: ожидается JSON с полем items.'; return; }
+  if(!data||!Array.isArray(data.items)||!data.items.length){
+    err.textContent='В данных нет списка позиций (items).';
+    return;
+  }
+  var g=group(receiptDraft.groupId), items=[];
+  for(var i=0;i<data.items.length;i++){
+    var it=data.items[i];
+    var total=round2(parseFloat(it.total));
+    if(!it.name||!(total>0)){ err.textContent='Позиция №'+(i+1)+' некорректна: нужны name и total > 0.'; return; }
+    items.push({name:String(it.name),total:total,assignees:g.members.map(function(m){ return m.id; })});
+  }
+  receiptDraft.items=items;
+  drawReceiptAssign();
+}
+function drawReceiptAssign(){
+  var g=group(receiptDraft.groupId), items=receiptDraft.items;
+  var html=`<button class="btn sec small" onclick="drawReceiptScan()">← К сканированию</button>
+  <div class="card" style="margin-top:12px">
+    <h2>Распознанные позиции</h2>
+    <p class="muted">Отметьте, кто участвует в каждой позиции. Итог по каждому участнику считается автоматически.</p>`;
+  items.forEach(function(it,idx){
+    html+=`<div class="item">
+      <div class="between"><b>${esc(it.name)}</b><b>${fmt(it.total)}</b></div>`;
+    g.members.forEach(function(m){
+      var on=it.assignees.indexOf(m.id)>=0;
+      html+=`<label class="check"><input type="checkbox" data-item="${idx}" data-uid="${m.id}" ${on?'checked':''} onchange="toggleAssignee(${idx},'${m.id}',this.checked)">${esc(m.name)}</label>`;
+    });
+    html+='</div>';
+  });
+  html+=`<label class="f"><span>Кто платил</span>
+    <select id="rec-payer" onchange="receiptDraft.payerId=this.value">
+      ${g.members.map(function(m){ return `<option value="${m.id}" ${m.id===receiptDraft.payerId?'selected':''}>${esc(m.name)}</option>`; }).join('')}
+    </select></label>`;
+  html+=`<div class="card plain" id="rec-totals"></div>`;
+  html+=`<div class="err" id="rec-err2"></div>`;
+  html+=`<div class="bar">
+    <button class="btn" onclick="saveReceiptExpense()">Сохранить как трату</button>
+    <button class="btn sec" onclick="go('#/groups/${g.id}')">Отмена</button>
+  </div></div>`;
+  document.getElementById('app').innerHTML=html;
+  updateAssignTotals();
+}
+function toggleAssignee(idx,uid,on){
+  var it=receiptDraft.items[idx];
+  if(!it) return;
+  var pos=it.assignees.indexOf(uid);
+  if(on && pos<0) it.assignees.push(uid);
+  if(!on && pos>=0) it.assignees.splice(pos,1);
+  updateAssignTotals();
+}
+function updateAssignTotals(){
+  var el=document.getElementById('rec-totals');
+  if(!el||!receiptDraft||!receiptDraft.items) return;
+  var g=group(receiptDraft.groupId), sums={}, total=0, noAssigned=0;
+  g.members.forEach(function(m){ sums[m.id]=0; });
+  receiptDraft.items.forEach(function(it){
+    if(!it.assignees.length){ noAssigned++; return; }
+    var per=round2(it.total/it.assignees.length);
+    it.assignees.forEach(function(id){ sums[id]=round2((sums[id]||0)+per); });
+    total=round2(total+it.total);
+  });
+  var html='<h3>Итог по участникам</h3>';
+  g.members.forEach(function(m){
+    html+=`<div class="row"><span>${esc(m.name)}</span><span>${fmt(sums[m.id])}</span></div>`;
+  });
+  html+=`<div class="row"><b>Всего</b><b>${fmt(total)}</b></div>`;
+  if(noAssigned) html+=`<div class="err">Есть позиции без участников: ${noAssigned}. Их сумма не распределена.</div>`;
+  el.innerHTML=html;
+}
+function saveReceiptExpense(){
+  var g=group(receiptDraft.groupId), err=document.getElementById('rec-err2');
+  err.textContent='';
+  var shares={}, total=0, bad=false;
+  receiptDraft.items.forEach(function(it){
+    if(!it.assignees.length){ bad=true; return; }
+    var per=round2(it.total/it.assignees.length);
+    it.assignees.forEach(function(id){ shares[id]=round2((shares[id]||0)+per); });
+    total=round2(total+it.total);
+  });
+  if(bad){ err.textContent='Для каждой позиции отметьте хотя бы одного участника.'; return; }
+  var keys=Object.keys(shares);
+  if(!keys.length){ err.textContent='Нет распределённых сумм.'; return; }
+  fixRounding(shares,total,keys);
+  if(!member(g,receiptDraft.payerId)){ err.textContent='Выберите плательщика.'; return; }
+  g.expenses.push({
+    id:'e-'+uid(),
+    amount:total,
+    description:(receiptDraft.kind==='fns'?'Чек ФНС':'Квитанция ЖКХ')+': '+receiptDraft.items.length+' поз.',
+    payerId:receiptDraft.payerId,
+    splitType:'items',
+    shares:shares,
+    items:receiptDraft.items.map(function(it){
+      return {name:it.name,total:it.total,assignees:it.assignees.slice()};
+    }),
+    createdAt:new Date().toISOString()
+  });
+  save();
+  var gid=g.id; receiptDraft=null;
+  go('#/groups/'+gid);
+}
+
+/* ---------- балансы и оплата ---------- */
+function screenBalances(app,gid){
+  var g=group(gid);
+  if(!g){ app.innerHTML=`<div class="card"><h2>Группа не найдена</h2></div>`; return; }
+  var me=state.currentUser, bal=calcBalances(g);
+  var pw=pairwiseDebts(g), min=minimize(g);
+  var sum=0;
+  g.members.forEach(function(m){ sum+=bal[m.id]||0; });
+  sum=round2(sum);
+
+  var balRows=g.members.map(function(m){
+    var v=bal[m.id]||0;
+    return `<div class="row"><span>${esc(m.name)}${m.id===me.id?' <span class="muted">(вы)</span>':''}</span>
+      <span class="${v>=0?'pos':'neg'}">${fmtS(v)}</span></div>`;
+  }).join('');
+
+  var pwRows=pw.length?pw.map(function(t){
+    var f=member(g,t.fromId), to=member(g,t.toId);
+    return `<div class="row"><span>${esc(f?f.name:'?')} → ${esc(to?to.name:'?')}</span><span>${fmt(t.amount)}</span></div>`;
+  }).join(''):'<p class="muted">Долгов нет.</p>';
+
+  var minRows=min.length?min.map(function(t){
+    var f=member(g,t.fromId), to=member(g,t.toId);
+    var btn='';
+    if(t.fromId===me.id) btn=`<button class="btn small" onclick="openPayModal('${g.id}','${t.fromId}','${t.toId}',${t.amount})">Оплатить через СБП</button>`;
+    else if(t.toId===me.id) btn=`<button class="btn sec small" onclick="openPayModal('${g.id}','${t.fromId}','${t.toId}',${t.amount})">Отметить полученным</button>`;
+    return `<div class="row"><span>${esc(f?f.name:'?')} → ${esc(to?to.name:'?')}<br>
+      <b>${fmt(t.amount)}</b></span><span>${btn}</span></div>`;
+  }).join(''):'<p class="muted">После минимизации переводов не требуется.</p>';
+
+  app.innerHTML=`
+  <button class="btn sec small" onclick="go('#/groups/${g.id}')">← К группе</button>
+  <div class="card" style="margin-top:12px">
+    <h2>Балансы: ${esc(g.name)}</h2>
+    ${balRows}
+    <div class="row"><span class="muted">Сумма всех балансов (должна быть 0)</span>
+      <b class="${Math.abs(sum)<0.01?'pos':'neg'}">${fmt(sum)}</b></div>
+  </div>
+  <div class="card">
+    <h3>Долги «как есть»: ${pw.length}</h3>${pwRows}
+  </div>
+  <div class="card">
+    <h3>После минимизации: ${min.length}</h3>
+    <p class="muted">${pw.length>min.length?('Переводов станет меньше на '+(pw.length-min.length)+'.'):'Сокращение не требуется.'}</p>
+    ${minRows}
+  </div>`;
+}
+function openPayModal(gid,fromId,toId,amount){
+  var g=group(gid), from=member(g,fromId), to=member(g,toId);
+  var link='https://qr.nspk.ru/AS1'+Math.random().toString(36).slice(2,10).toUpperCase()+
+    '?sum='+round2(amount).toFixed(2)+'&cur=RUB&payee='+encodeURIComponent(to.phone||to.name);
+  pendingPay={gid:gid,fromId:fromId,toId:toId,amount:round2(amount),link:link};
+  document.getElementById('modal-root').innerHTML=`
+  <div class="overlay" onclick="if(event.target===this)closeModal()">
+    <div class="modal">
+      <h3>Оплата долга через СБП</h3>
+      <div class="row"><span class="muted">От</span><span>${esc(from?from.name:'—')}</span></div>
+      <div class="row"><span class="muted">Кому</span><span>${esc(to?to.name:'—')}${to&&to.phone?' ('+esc(to.phone)+')':''}</span></div>
+      <div class="row"><span class="muted">Сумма</span><b>${fmt(amount)}</b></div>
+      <p class="muted" style="margin-top:10px">Сформирована глубокая ссылка для приложения банка (имитация, реальный перевод не выполняется):</p>
+      <div class="linkbox">${esc(link)}</div>
+      <div class="bar" style="margin-top:12px">
+        <button class="btn" onclick="window.open(pendingPay.link,'_blank')">Открыть СБП</button>
+        <button class="btn sec" onclick="confirmPay()">Подтвердить оплату</button>
+        <button class="btn sec" onclick="closeModal()">Отмена</button>
+      </div>
+    </div>
+  </div>`;
+}
+function confirmPay(){
+  if(!pendingPay) return;
+  var g=group(pendingPay.gid);
+  if(!g){ closeModal(); return; }
+  g.payments.push({id:'p-'+uid(),fromId:pendingPay.fromId,toId:pendingPay.toId,
+    amount:pendingPay.amount,sbpLink:pendingPay.link,createdAt:new Date().toISOString()});
+  pendingPay=null;
+  save(); closeModal(); render();
+}
+function closeModal(){ document.getElementById('modal-root').innerHTML=''; pendingPay=null; }
+
+/* ---------- приглашение ---------- */
+function screenJoin(app,token){
+  var found=null;
+  state.groups.forEach(function(g){ if(g.inviteToken===token) found=g; });
+  if(found){
+    app.innerHTML=`<div class="card"><h2>Приглашение</h2>
+      <p>Вы уже участник группы «${esc(found.name)}».</p>
+      <button class="btn" onclick="go('#/groups/${found.id}')">Перейти в группу</button></div>`;
+  }else{
+    app.innerHTML=`<div class="card"><h2>Приглашение не найдено</h2>
+      <p class="muted">В прототипе данные хранятся в localStorage браузера, поэтому ссылка сработает только в нём.</p>
+      <button class="btn" onclick="go('#/groups')">К группам</button></div>`;
+  }
+}
+
+/* ---------- экспорт CSV ---------- */
+function exportCSV(gid){
+  var g=group(gid); if(!g) return;
+  var lines=[['Дата','Описание','Плательщик','Сумма','Способ деления']];
+  g.expenses.forEach(function(e){
+    var p=member(g,e.payerId);
+    lines.push([new Date(e.createdAt).toLocaleString('ru-RU'), e.description,
+      p?p.name:'—', e.amount.toFixed(2), splitLabel(e.splitType)]);
+  });
+  lines.push([]);
+  lines.push(['Балансы участников']);
+  var bal=calcBalances(g);
+  g.members.forEach(function(m){ lines.push([m.name,(bal[m.id]||0).toFixed(2)]); });
+  lines.push([]);
+  lines.push(['Платежи']);
+  (g.payments||[]).forEach(function(p){
+    var f=member(g,p.fromId), t=member(g,p.toId);
+    lines.push([new Date(p.createdAt).toLocaleString('ru-RU'),
+      (f?f.name:'?')+' → '+(t?t.name:'?'), p.amount.toFixed(2)]);
+  });
+  var csv=lines.map(function(r){
+    return r.map(function(c){ return '"'+String(c).replace(/"/g,'""')+'"'; }).join(';');
+  }).join('\r\n');
+  var blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');
+  a.href=url;
+  a.download=(g.name.replace(/[^\w\u0400-\u04ff-]+/g,'_')||'group')+'.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); },1000);
+}
+
+/* ---------- старт ---------- */
+render();
+</script>
+</body>
+</html>
