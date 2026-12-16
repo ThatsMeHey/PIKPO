@@ -1,0 +1,120 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String         @id @default(uuid()) @db.Uuid
+  vkId        String         @unique @map("vk_id") @db.VarChar(100)
+  name        String         @db.VarChar(100)
+  phone       String         @default("") @db.VarChar(30)
+  createdAt   DateTime       @default(now()) @map("created_at")
+  memberships Membership[]
+  groups      Group[]        @relation("GroupCreator")
+  expenses    Expense[]      @relation("ExpensePayer")
+  shares      ExpenseShare[]
+  items       ItemAssignee[]
+  paymentsOut Payment[]      @relation("PaymentFrom")
+  paymentsIn  Payment[]      @relation("PaymentTo")
+
+  @@map("users")
+}
+
+model Group {
+  id          String       @id @default(uuid()) @db.Uuid
+  name        String       @db.VarChar(50)
+  inviteToken String       @unique @map("invite_token") @db.VarChar(64)
+  createdBy   String       @map("created_by") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at")
+  creator     User         @relation("GroupCreator", fields: [createdBy], references: [id])
+  memberships Membership[]
+  expenses    Expense[]
+  payments    Payment[]
+
+  @@map("groups")
+}
+
+model Membership {
+  id       String   @id @default(uuid()) @db.Uuid
+  userId   String   @map("user_id") @db.Uuid
+  groupId  String   @map("group_id") @db.Uuid
+  role     String   @default("MEMBER") @db.VarChar(20)
+  joinedAt DateTime @default(now()) @map("joined_at")
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group    Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, groupId])
+  @@index([groupId])
+  @@map("memberships")
+}
+
+model Expense {
+  id          String         @id @default(uuid()) @db.Uuid
+  groupId     String         @map("group_id") @db.Uuid
+  payerId     String         @map("payer_id") @db.Uuid
+  amount      Decimal        @db.Decimal(12, 2)
+  description String         @db.VarChar(255)
+  splitType   String         @map("split_type") @db.VarChar(20)
+  createdAt   DateTime       @default(now()) @map("created_at")
+  group       Group          @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  payer       User           @relation("ExpensePayer", fields: [payerId], references: [id])
+  shares      ExpenseShare[]
+  items       ExpenseItem[]
+
+  @@index([groupId, createdAt])
+  @@map("expenses")
+}
+
+model ExpenseShare {
+  id          String  @id @default(uuid()) @db.Uuid
+  expenseId   String  @map("expense_id") @db.Uuid
+  userId      String  @map("user_id") @db.Uuid
+  shareAmount Decimal @map("share_amount") @db.Decimal(12, 2)
+  expense     Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([expenseId, userId])
+  @@map("expense_shares")
+}
+
+model ExpenseItem {
+  id        String         @id @default(uuid()) @db.Uuid
+  expenseId String         @map("expense_id") @db.Uuid
+  name      String         @db.VarChar(255)
+  total     Decimal        @db.Decimal(12, 2)
+  expense   Expense        @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  assignees ItemAssignee[]
+
+  @@map("expense_items")
+}
+
+model ItemAssignee {
+  itemId String      @map("item_id") @db.Uuid
+  userId String      @map("user_id") @db.Uuid
+  item   ExpenseItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([itemId, userId])
+  @@map("item_assignees")
+}
+
+model Payment {
+  id        String   @id @default(uuid()) @db.Uuid
+  groupId   String   @map("group_id") @db.Uuid
+  fromId    String   @map("from_id") @db.Uuid
+  toId      String   @map("to_id") @db.Uuid
+  amount    Decimal  @db.Decimal(12, 2)
+  sbpLink   String   @map("sbp_link") @db.Text
+  status    String   @default("COMPLETED") @db.VarChar(20)
+  createdAt DateTime @default(now()) @map("created_at")
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  fromUser  User     @relation("PaymentFrom", fields: [fromId], references: [id])
+  toUser    User     @relation("PaymentTo", fields: [toId], references: [id])
+
+  @@index([groupId])
+  @@map("payments")
+}

@@ -1,0 +1,219 @@
+<mxfile host="Electron" agent="draw.io">
+  <diagram id="seq-add-expense" name="Sequence: Добавление траты">
+    <mxGraphModel dx="1096" dy="1821" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1320" pageHeight="1000" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;fontSize=15;fontStyle=1;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;" value="Диаграмма последовательности: добавление траты с делением и просмотром баланса" vertex="1">
+          <mxGeometry height="30" width="1320" y="-40" as="geometry" />
+        </mxCell>
+        <mxCell id="head_user" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;fontSize=11;" value="Пользователь" vertex="1">
+          <mxGeometry height="50" width="120" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="head_spa" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=11;" value="SPA (Vue 3)" vertex="1">
+          <mxGeometry height="50" width="120" x="160" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="head_gw" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=11;" value="API-шлюз (Express)" vertex="1">
+          <mxGeometry height="50" width="120" x="320" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="head_facade" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=11;" value="ExpenseFacade" vertex="1">
+          <mxGeometry height="50" width="120" x="480" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="head_strategy" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=11;" value="SplitStrategy" vertex="1">
+          <mxGeometry height="50" width="120" x="640" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="head_balance" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=11;" value="BalanceService" vertex="1">
+          <mxGeometry height="50" width="120" x="800" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="head_repo" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;fontSize=11;" value="IRepository (Prisma)" vertex="1">
+          <mxGeometry height="50" width="120" x="960" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="head_pg" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontStyle=1;fontSize=11;" value="PostgreSQL" vertex="1">
+          <mxGeometry height="50" width="120" x="1120" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="line_user" edge="1" parent="1" style="html=1;endArrow=none;dashed=1;rounded=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="60" y="70" as="sourcePoint" />
+            <mxPoint x="60" y="960" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line_spa" edge="1" parent="1" style="html=1;endArrow=none;dashed=1;rounded=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="220" y="70" as="sourcePoint" />
+            <mxPoint x="220" y="960" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line_gw" edge="1" parent="1" style="html=1;endArrow=none;dashed=1;rounded=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="380" y="70" as="sourcePoint" />
+            <mxPoint x="380" y="960" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line_facade" edge="1" parent="1" style="html=1;endArrow=none;dashed=1;rounded=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="540" y="70" as="sourcePoint" />
+            <mxPoint x="540" y="960" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line_strategy" edge="1" parent="1" style="html=1;endArrow=none;dashed=1;rounded=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="700" y="70" as="sourcePoint" />
+            <mxPoint x="700" y="960" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line_balance" edge="1" parent="1" style="html=1;endArrow=none;dashed=1;rounded=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="860" y="70" as="sourcePoint" />
+            <mxPoint x="860" y="960" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line_repo" edge="1" parent="1" style="html=1;endArrow=none;dashed=1;rounded=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1020" y="70" as="sourcePoint" />
+            <mxPoint x="1020" y="960" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line_pg" edge="1" parent="1" style="html=1;endArrow=none;dashed=1;rounded=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1180" y="70" as="sourcePoint" />
+            <mxPoint x="1180" y="960" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg1" edge="1" parent="1" style="html=1;endArrow=open;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" value="1. Заполняет форму траты">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="60" y="120" as="sourcePoint" />
+            <mxPoint x="220" y="120" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg2" edge="1" parent="1" style="html=1;endArrow=open;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" value="2. POST /api/groups/{id}/expenses (+JWT)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="220" y="160" as="sourcePoint" />
+            <mxPoint x="380" y="160" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg3" edge="1" parent="1" style="html=1;endArrow=open;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" value="3. verifyToken(JWT)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="450" y="200" />
+              <mxPoint x="450" y="230" />
+            </Array>
+            <mxPoint x="380" y="200" as="sourcePoint" />
+            <mxPoint x="380" y="230" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg4" edge="1" parent="1" style="html=1;endArrow=open;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" value="4. addExpense(groupId, userId, body)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="380" y="270" as="sourcePoint" />
+            <mxPoint x="540" y="270" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg5" edge="1" parent="1" style="html=1;endArrow=open;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" value="5. getGroupDetails(groupId) [проверка членства]">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="540" y="310" as="sourcePoint" />
+            <mxPoint x="1020" y="310" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg6" edge="1" parent="1" style="html=1;endArrow=open;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" value="6. SELECT members, expenses, shares">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1020" y="350" as="sourcePoint" />
+            <mxPoint x="1180" y="350" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg7" edge="1" parent="1" style="html=1;endArrow=open;dashed=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" value="7. rows">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1180" y="390" as="sourcePoint" />
+            <mxPoint x="1020" y="390" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg8" edge="1" parent="1" style="html=1;endArrow=open;dashed=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" value="8. GroupDetailsDTO">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1020" y="430" as="sourcePoint" />
+            <mxPoint x="540" y="430" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg9" edge="1" parent="1" style="html=1;endArrow=open;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" value="9. Zod-валидация body">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="610" y="470" />
+              <mxPoint x="610" y="500" />
+            </Array>
+            <mxPoint x="540" y="470" as="sourcePoint" />
+            <mxPoint x="540" y="500" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg10" edge="1" parent="1" style="html=1;endArrow=open;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" value="10. Factory.get(split_type).calculate(...)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="540" y="540" as="sourcePoint" />
+            <mxPoint x="700" y="540" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg11" edge="1" parent="1" style="html=1;endArrow=open;dashed=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" value="11. computedShares">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="700" y="580" as="sourcePoint" />
+            <mxPoint x="540" y="580" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg12" edge="1" parent="1" style="html=1;endArrow=open;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" value="12. createExpense(...)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="540" y="620" as="sourcePoint" />
+            <mxPoint x="1020" y="620" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg13" edge="1" parent="1" style="html=1;endArrow=open;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" value="13. BEGIN; INSERT expense + shares (транзакция)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1020" y="660" as="sourcePoint" />
+            <mxPoint x="1180" y="660" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg14" edge="1" parent="1" style="html=1;endArrow=open;dashed=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" value="14. expenseId">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1180" y="700" as="sourcePoint" />
+            <mxPoint x="1020" y="700" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg15" edge="1" parent="1" style="html=1;endArrow=open;dashed=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" value="15. ExpenseDTO">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1020" y="740" as="sourcePoint" />
+            <mxPoint x="540" y="740" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg16" edge="1" parent="1" style="html=1;endArrow=open;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" value="16. calculateBalances(details)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="540" y="780" as="sourcePoint" />
+            <mxPoint x="860" y="780" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg17" edge="1" parent="1" style="html=1;endArrow=open;dashed=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" value="17. balances">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="860" y="820" as="sourcePoint" />
+            <mxPoint x="540" y="820" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg18" edge="1" parent="1" style="html=1;endArrow=open;dashed=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" value="18. { expense, balances }">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="540" y="860" as="sourcePoint" />
+            <mxPoint x="380" y="860" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg19" edge="1" parent="1" style="html=1;endArrow=open;dashed=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" value="19. 201 Created">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="380" y="900" as="sourcePoint" />
+            <mxPoint x="220" y="900" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="msg20" edge="1" parent="1" style="html=1;endArrow=open;dashed=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" value="20. Отображение обновлённых балансов">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="220" y="940" as="sourcePoint" />
+            <mxPoint x="60" y="940" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="note_patterns" parent="1" style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;" value="Паттерны GoF в сценарии:&#xa;&#xa;• Facade — ExpenseFacade (шаг 4)&#xa;• Repository — IRepository (шаги 5, 12)&#xa;• Strategy — SplitStrategy (шаг 10)&#xa;• Factory Method — SplitStrategyFactory (шаг 10)&#xa;• Adapter (не в сценарии) — FnsAdapter, ZhkhAdapter, SbpAdapter" vertex="1">
+          <mxGeometry height="160" width="220" x="1280" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="note_tx" parent="1" style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=9;" value="Все INSERT-ы&#xa;в одной транзакции" vertex="1">
+          <mxGeometry height="50" width="110" x="1230" y="650" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
